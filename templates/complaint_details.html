@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% from "partials/_badges.html" import status_badge, priority_badge %}
+
+{% block title %}Complaint {{ complaint.code }}{% endblock %}
+{% block page_title %}Complaint {{ complaint.code }}{% endblock %}
+{% block page_subtitle %}
+  <p class="text-muted small mb-0">Room {{ complaint.room_number }} · {{ complaint.category }}</p>
+{% endblock %}
+
+{% block topbar_actions %}
+  {% if current_user.is_student %}
+    <a href="{{ url_for('student.my_complaints') }}" class="btn btn-hf-outline btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Back
+    </a>
+  {% elif current_user.is_warden %}
+    <a href="{{ url_for('warden.all_complaints') }}" class="btn btn-hf-outline btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Back
+    </a>
+  {% elif current_user.is_technician %}
+    <a href="{{ url_for('technician.tasks') }}" class="btn btn-hf-outline btn-sm">
+      <i class="bi bi-arrow-left me-1"></i>Back
+    </a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+{% set steps = ['PENDING', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED'] %}
+{% set current_idx = steps.index(complaint.status) %}
+
+<!-- Status Progress Stepper -->
+<div class="hf-card mb-4">
+  <div class="hf-card-body py-3">
+    <div class="hf-stepper" aria-label="Complaint status workflow">
+      {% for st in steps %}
+        {% set idx = loop.index0 %}
+        <div class="hf-step {% if idx < current_idx or complaint.status == 'RESOLVED' %}done{% elif idx == current_idx %}active{% endif %}">
+          <div class="hf-step-circle">
+            {% if idx < current_idx or complaint.status == 'RESOLVED' %}
+              <i class="bi bi-check-lg"></i>
+            {% else %}
+              {{ loop.index }}
+            {% endif %}
+          </div>
+          <span class="hf-step-label">{{ st.replace('_', ' ') }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Main Details Column -->
+  <div class="col-lg-8">
+    <div class="hf-card mb-4">
+      <div class="hf-card-header">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span class="hf-code-id">{{ complaint.code }}</span>
+          {{ status_badge(complaint.status) }}
+          {{ priority_badge(complaint.priority) }}
+        </div>
+        <span class="small text-muted">
+          Updated {{ complaint.updated_at.strftime('%d %b %Y, %H:%M UTC') }}
+        </span>
+      </div>
+      <div class="hf-card-body">
+        <h2 class="h6 text-muted text-uppercase fw-semibold mb-2" style="letter-spacing: 0.05em;">Issue Description</h2>
+        <p class="mb-4" style="line-height: 1.65; white-space: pre-wrap;">{{ complaint.description }}</p>
+
+        <div class="p-3 rounded-3" style="background: #f8fafc; border: 1px solid var(--hf-border);">
+          <div class="small fw-semibold text-dark mb-1">
+            <i class="bi bi-chat-square-text me-1 text-primary"></i>Work Update / Resolution Note
+          </div>
+          {% if complaint.resolution_note %}
+            <p class="small mb-0 text-dark" style="white-space: pre-wrap;">{{ complaint.resolution_note }}</p>
+          {% else %}
+            <p class="small text-muted fst-italic mb-0">No work update or resolution note recorded yet.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Technician Status Update Panel -->
+    {% if current_user.is_technician and complaint.technician_id == current_user.id %}
+    <div class="hf-card">
+      <div class="hf-card-header">
+        <h2 class="hf-card-title">
+          <i class="bi bi-wrench-adjustable me-2 text-primary"></i>Update Task Status
+        </h2>
+      </div>
+      <div class="hf-card-body">
+        {% if complaint.status == 'RESOLVED' %}
+          <div class="d-flex align-items-center gap-2 text-success fw-medium small">
+            <i class="bi bi-check-circle-fill fs-5"></i>
+            <span>This complaint has been marked as RESOLVED. No further status updates are required.</span>
+          </div>
+        {% else %}
+          <form method="POST" action="{{ url_for('technician.update_task_status', complaint_id=complaint.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="redirect_to" value="details">
+
+            <div class="mb-3">
+              <label for="detailStatusSelect" class="form-label">Next Status</label>
+              <select class="form-select" id="detailStatusSelect" name="status" required>
+                {% if complaint.status == 'IN_PROGRESS' %}
+                  <option value="IN_PROGRESS">IN PROGRESS (Keep current &amp; save work note)</option>
+                {% endif %}
+                {% for next_st in allowed_next_statuses %}
+                  <option value="{{ next_st }}" selected>{{ next_st.replace('_', ' ') }}</option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Strict workflow enforced: ASSIGNED → IN PROGRESS → RESOLVED.</div>
+            </div>
+
+            <div class="mb-3">
+              <label for="detailResolutionNote" class="form-label">
+                Work Update / Resolution Note
+                {% if 'RESOLVED' in allowed_next_statuses %}
+                  <span class="text-danger">*</span>
+                {% endif %}
+              </label>
+              <textarea
+                class="form-control"
+                id="detailResolutionNote"
+                name="resolution_note"
+                rows="3"
+                maxlength="2000"
+                placeholder="Describe progress, parts replaced, or how the issue was resolved..."
+                {% if 'RESOLVED' in allowed_next_statuses and not complaint.resolution_note %}required{% endif %}
+              >{{ complaint.resolution_note or '' }}</textarea>
+            </div>
+
+            <button type="submit" class="btn btn-hf-primary" id="updateStatusDetailBtn">
+              <i class="bi bi-check2-circle me-1"></i>Save Status Update
+            </button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Metadata & Actions Sidebar -->
+  <div class="col-lg-4">
+    <div class="hf-card mb-4">
+      <div class="hf-card-header">
+        <h2 class="hf-card-title">Metadata</h2>
+      </div>
+      <div class="hf-card-body">
+        <dl class="row mb-0 small gy-3">
+          <dt class="col-5 text-muted">Student Name</dt>
+          <dd class="col-7 fw-semibold mb-0">{{ complaint.student_name }}</dd>
+
+          <dt class="col-5 text-muted">Room Number</dt>
+          <dd class="col-7 fw-semibold mb-0">{{ complaint.room_number }}</dd>
+
+          <dt class="col-5 text-muted">Category</dt>
+          <dd class="col-7 fw-medium mb-0">{{ complaint.category }}</dd>
+
+          <dt class="col-5 text-muted">Priority</dt>
+          <dd class="col-7 mb-0">{{ priority_badge(complaint.priority) }}</dd>
+
+          <dt class="col-5 text-muted">Technician</dt>
+          <dd class="col-7 mb-0">
+            {% if complaint.technician %}
+              <span class="fw-semibold">{{ complaint.technician.name }}</span>
+              <span class="d-block text-muted" style="font-size: 0.74rem;">{{ complaint.technician.email }}</span>
+            {% else %}
+              <span class="text-muted fst-italic">Not assigned</span>
+            {% endif %}
+          </dd>
+
+          <dt class="col-5 text-muted">Created</dt>
+          <dd class="col-7 text-muted mb-0">{{ complaint.created_at.strftime('%d %b %Y, %H:%M UTC') }}</dd>
+
+          <dt class="col-5 text-muted">Last Updated</dt>
+          <dd class="col-7 text-muted mb-0">{{ complaint.updated_at.strftime('%d %b %Y, %H:%M UTC') }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    {% if current_user.is_warden or (current_user.is_student and complaint.status == 'PENDING') %}
+    <div class="hf-card">
+      <div class="hf-card-header">
+        <h2 class="hf-card-title">Actions</h2>
+      </div>
+      <div class="hf-card-body d-flex flex-column gap-2">
+        {% if current_user.is_warden %}
+          {% if complaint.status != 'RESOLVED' %}
+          <a href="{{ url_for('warden.assign_technician', complaint_id=complaint.id) }}" class="btn btn-hf-primary w-100">
+            <i class="bi bi-person-plus me-1"></i>
+            {% if complaint.technician %}Reassign Technician{% else %}Assign Technician{% endif %}
+          </a>
+          {% endif %}
+          <a href="{{ url_for('warden.edit_complaint', complaint_id=complaint.id) }}" class="btn btn-hf-outline w-100">
+            <i class="bi bi-pencil me-1"></i>Edit Complaint
+          </a>
+          <button
+            type="button"
+            class="btn btn-outline-danger w-100"
+            style="border-radius: 9px;"
+            data-bs-toggle="modal"
+            data-bs-target="#deleteComplaintModal"
+            data-delete-url="{{ url_for('warden.delete_complaint', complaint_id=complaint.id) }}"
+            data-complaint-code="{{ complaint.code }}"
+            data-complaint-room="{{ complaint.room_number }}"
+          >
+            <i class="bi bi-trash3 me-1"></i>Delete Complaint
+          </button>
+        {% elif current_user.is_student and complaint.status == 'PENDING' %}
+          <a href="{{ url_for('student.edit_complaint', complaint_id=complaint.id) }}" class="btn btn-hf-primary w-100">
+            <i class="bi bi-pencil me-1"></i>Edit Complaint
+          </a>
+          <button
+            type="button"
+            class="btn btn-outline-danger w-100"
+            style="border-radius: 9px;"
+            data-bs-toggle="modal"
+            data-bs-target="#deleteComplaintModal"
+            data-delete-url="{{ url_for('student.delete_complaint', complaint_id=complaint.id) }}"
+            data-complaint-code="{{ complaint.code }}"
+            data-complaint-room="{{ complaint.room_number }}"
+          >
+            <i class="bi bi-trash3 me-1"></i>Delete Complaint
+          </button>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% from "partials/_badges.html" import status_badge, priority_badge %}
+
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_title %}{{ page_title }}{% endblock %}
+{% block page_subtitle %}
+  <p class="text-muted small mb-0">{{ page_subtitle }}</p>
+{% endblock %}
+
+{% block topbar_actions %}
+  {% if current_user.is_student %}
+    <a href="{{ url_for('student.add_complaint') }}" class="btn btn-hf-primary btn-sm" id="addComplaintTopBtn">
+      <i class="bi bi-plus-lg me-1"></i>Raise Complaint
+    </a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<!-- Search & Filter Toolbar -->
+<div class="hf-card mb-4">
+  <div class="hf-card-body">
+    <form method="GET" action="{{ list_endpoint }}" class="row g-3 align-items-end" id="complaintFilterForm">
+      <div class="col-md-5 col-lg-4">
+        <label for="searchInput" class="form-label">Search by Room or Category</label>
+        <div class="input-group">
+          <span class="input-group-text bg-white border-end-0" style="border-color: #d7dee8; border-radius: 9px 0 0 9px;">
+            <i class="bi bi-search text-muted"></i>
+          </span>
+          <input
+            type="text"
+            id="searchInput"
+            name="search"
+            class="form-control border-start-0"
+            style="border-radius: 0 9px 9px 0;"
+            value="{{ search }}"
+            placeholder="e.g., A-204, Electrical, Plumbing"
+          >
+        </div>
+      </div>
+
+      <div class="col-sm-6 col-md-3 col-lg-3">
+        <label for="statusFilter" class="form-label">Status</label>
+        <select id="statusFilter" name="status" class="form-select">
+          <option value="">All Statuses</option>
+          {% for st in statuses %}
+            <option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st.replace('_', ' ') }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-sm-6 col-md-2 col-lg-2">
+        <label for="priorityFilter" class="form-label">Priority</label>
+        <select id="priorityFilter" name="priority" class="form-select">
+          <option value="">All Priorities</option>
+          {% for pr in priorities %}
+            <option value="{{ pr }}" {% if priority == pr %}selected{% endif %}>{{ pr }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-2 col-lg-3 d-flex gap-2">
+        <button type="submit" class="btn btn-hf-primary flex-grow-1" id="applyFiltersBtn">
+          <i class="bi bi-funnel me-1"></i>Apply
+        </button>
+        <a href="{{ list_endpoint }}" class="btn btn-hf-outline" id="clearFiltersBtn" title="Clear all filters">
+          Clear
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Complaints Table -->
+<div class="hf-card">
+  <div class="hf-card-header">
+    <h2 class="hf-card-title">
+      <i class="bi bi-table me-2 text-primary"></i>Complaints
+      <span class="badge rounded-pill ms-2 fw-semibold" style="background: var(--hf-indigo-soft); color: var(--hf-indigo); font-size: 0.74rem;">
+        {{ complaints|length }}
+      </span>
+    </h2>
+    {% if search or status or priority %}
+      <span class="small text-muted">
+        Filtered results
+        {% if search %}for “{{ search }}”{% endif %}
+        {% if status %}· {{ status.replace('_', ' ') }}{% endif %}
+        {% if priority %}· {{ priority }}{% endif %}
+      </span>
+    {% endif %}
+  </div>
+
+  {% if complaints %}
+  <div class="table-responsive">
+    <table class="table hf-table align-middle" id="complaintsTable">
+      <thead>
+        <tr>
+          <th>Complaint ID</th>
+          <th>Student Name</th>
+          <th>Room Number</th>
+          <th>Category</th>
+          <th>Description</th>
+          <th>Priority</th>
+          <th>Assigned Technician</th>
+          <th>Status</th>
+          <th>Created Date</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in complaints %}
+        <tr>
+          <td><span class="hf-code-id">{{ c.code }}</span></td>
+          <td class="fw-medium text-nowrap">{{ c.student_name }}</td>
+          <td class="fw-medium text-nowrap">{{ c.room_number }}</td>
+          <td class="text-nowrap">{{ c.category }}</td>
+          <td>
+            <div class="hf-desc-truncate" title="{{ c.description }}">{{ c.description }}</div>
+          </td>
+          <td>{{ priority_badge(c.priority) }}</td>
+          <td class="text-nowrap">
+            {% if c.technician %}
+              <span class="small fw-medium">{{ c.technician.name }}</span>
+            {% else %}
+              <span class="text-muted small fst-italic">Unassigned</span>
+            {% endif %}
+          </td>
+          <td>{{ status_badge(c.status) }}</td>
+          <td class="text-muted small text-nowrap">{{ c.created_at.strftime('%d %b %Y') }}</td>
+          <td class="text-end text-nowrap">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Actions for {{ c.code }}">
+              <a
+                href="{{ url_for('main.complaint_details', complaint_id=c.id) }}"
+                class="btn btn-hf-outline py-1 px-2"
+                title="View Details"
+              >
+                <i class="bi bi-eye"></i>
+              </a>
+
+              {% if is_warden_view %}
+                {% if c.status != 'RESOLVED' %}
+                <a
+                  href="{{ url_for('warden.assign_technician', complaint_id=c.id) }}"
+                  class="btn btn-hf-outline py-1 px-2 text-primary"
+                  title="{% if c.technician %}Reassign Technician{% else %}Assign Technician{% endif %}"
+                >
+                  <i class="bi bi-person-plus"></i>
+                </a>
+                {% endif %}
+                <a
+                  href="{{ url_for('warden.edit_complaint', complaint_id=c.id) }}"
+                  class="btn btn-hf-outline py-1 px-2"
+                  title="Edit Complaint"
+                >
+                  <i class="bi bi-pencil"></i>
+                </a>
+                <button
+                  type="button"
+                  class="btn btn-hf-outline py-1 px-2 text-danger"
+                  title="Delete Complaint"
+                  data-bs-toggle="modal"
+                  data-bs-target="#deleteComplaintModal"
+                  data-delete-url="{{ url_for('warden.delete_complaint', complaint_id=c.id) }}"
+                  data-complaint-code="{{ c.code }}"
+                  data-complaint-room="{{ c.room_number }}"
+                >
+                  <i class="bi bi-trash3"></i>
+                </button>
+              {% elif current_user.is_student and c.status == 'PENDING' %}
+                <a
+                  href="{{ url_for('student.edit_complaint', complaint_id=c.id) }}"
+                  class="btn btn-hf-outline py-1 px-2"
+                  title="Edit Complaint"
+                >
+                  <i class="bi bi-pencil"></i>
+                </a>
+                <button
+                  type="button"
+                  class="btn btn-hf-outline py-1 px-2 text-danger"
+                  title="Delete Complaint"
+                  data-bs-toggle="modal"
+                  data-bs-target="#deleteComplaintModal"
+                  data-delete-url="{{ url_for('student.delete_complaint', complaint_id=c.id) }}"
+                  data-complaint-code="{{ c.code }}"
+                  data-complaint-room="{{ c.room_number }}"
+                >
+                  <i class="bi bi-trash3"></i>
+                </button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="hf-empty-state">
+    <span class="hf-empty-icon"><i class="bi bi-search"></i></span>
+    <h3 class="h6 fw-semibold text-dark">No matching complaints found</h3>
+    <p class="small mb-3">
+      {% if search or status or priority %}
+        Try adjusting or clearing your search terms and filters.
+      {% else %}
+        There are no complaints recorded yet.
+      {% endif %}
+    </p>
+    {% if search or status or priority %}
+      <a href="{{ list_endpoint }}" class="btn btn-hf-outline btn-sm">Clear Filters</a>
+    {% elif current_user.is_student %}
+      <a href="{{ url_for('student.add_complaint') }}" class="btn btn-hf-primary btn-sm">
+        <i class="bi bi-plus-lg me-1"></i>Raise Complaint
+      </a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

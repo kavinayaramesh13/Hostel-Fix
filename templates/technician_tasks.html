@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% from "partials/_badges.html" import status_badge, priority_badge %}
+
+{% block title %}Technician Tasks{% endblock %}
+{% block page_title %}Technician Tasks{% endblock %}
+{% block page_subtitle %}
+  <p class="text-muted small mb-0">Complaints assigned exclusively to {{ current_user.name }}.</p>
+{% endblock %}
+
+{% block content %}
+<!-- Task Summary Pills -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="hf-stat-card py-3">
+      <div>
+        <div class="hf-stat-label">Assigned (Waiting to Start)</div>
+        <div class="hf-stat-value fs-2">{{ task_counts.assigned }}</div>
+      </div>
+      <span class="hf-stat-icon" style="background: #dbeafe; color: #1e40af;"><i class="bi bi-inbox"></i></span>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="hf-stat-card py-3">
+      <div>
+        <div class="hf-stat-label">In Progress</div>
+        <div class="hf-stat-value fs-2">{{ task_counts.in_progress }}</div>
+      </div>
+      <span class="hf-stat-icon" style="background: #ede9fe; color: #5b21b6;"><i class="bi bi-tools"></i></span>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="hf-stat-card py-3">
+      <div>
+        <div class="hf-stat-label">Resolved</div>
+        <div class="hf-stat-value fs-2">{{ task_counts.resolved }}</div>
+      </div>
+      <span class="hf-stat-icon emerald"><i class="bi bi-check2-circle"></i></span>
+    </div>
+  </div>
+</div>
+
+<!-- Search & Filter -->
+<div class="hf-card mb-4">
+  <div class="hf-card-body">
+    <form method="GET" action="{{ url_for('technician.tasks') }}" class="row g-3 align-items-end">
+      <div class="col-md-5 col-lg-4">
+        <label for="techSearch" class="form-label">Search by Room or Category</label>
+        <input
+          type="text"
+          id="techSearch"
+          name="search"
+          class="form-control"
+          value="{{ search }}"
+          placeholder="e.g., B-112, Plumbing"
+        >
+      </div>
+      <div class="col-sm-6 col-md-3">
+        <label for="techStatus" class="form-label">Status</label>
+        <select id="techStatus" name="status" class="form-select">
+          <option value="">All Assigned Statuses</option>
+          {% for st in statuses %}
+            <option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st.replace('_', ' ') }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label for="techPriority" class="form-label">Priority</label>
+        <select id="techPriority" name="priority" class="form-select">
+          <option value="">All</option>
+          {% for pr in priorities %}
+            <option value="{{ pr }}" {% if priority == pr %}selected{% endif %}>{{ pr }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 col-lg-3 d-flex gap-2">
+        <button type="submit" class="btn btn-hf-primary flex-grow-1">Apply</button>
+        <a href="{{ url_for('technician.tasks') }}" class="btn btn-hf-outline">Clear</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Task Cards -->
+{% if complaints %}
+<div class="row g-3">
+  {% for c in complaints %}
+  <div class="col-lg-6">
+    <div class="hf-card h-100 d-flex flex-column">
+      <div class="hf-card-header">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span class="hf-code-id">{{ c.code }}</span>
+          <span class="fw-semibold small">Room {{ c.room_number }}</span>
+          <span class="text-muted small">· {{ c.category }}</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          {{ priority_badge(c.priority) }}
+          {{ status_badge(c.status) }}
+        </div>
+      </div>
+
+      <div class="hf-card-body d-flex flex-column flex-grow-1">
+        <div class="small text-muted mb-1">Reported by <strong class="text-dark">{{ c.student_name }}</strong> · {{ c.created_at.strftime('%d %b %Y') }}</div>
+        <p class="small mb-3" style="line-height: 1.55;">{{ c.description }}</p>
+
+        {% if c.resolution_note %}
+        <div class="p-2 px-3 rounded-3 small mb-3" style="background: #f8fafc; border: 1px solid var(--hf-border);">
+          <strong class="text-dark">Latest Note:</strong> {{ c.resolution_note }}
+        </div>
+        {% endif %}
+
+        <div class="mt-auto pt-3 border-top">
+          {% if c.status == 'ASSIGNED' %}
+            <form method="POST" action="{{ url_for('technician.update_task_status', complaint_id=c.id) }}" class="d-flex flex-column gap-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="status" value="IN_PROGRESS">
+              <input type="hidden" name="redirect_to" value="tasks">
+              <input
+                type="text"
+                name="resolution_note"
+                class="form-control form-control-sm"
+                placeholder="Optional initial work note (e.g., Inspected socket, fetching parts)"
+                maxlength="2000"
+              >
+              <div class="d-flex justify-content-between align-items-center gap-2">
+                <a href="{{ url_for('main.complaint_details', complaint_id=c.id) }}" class="btn btn-hf-outline btn-sm">
+                  View Details
+                </a>
+                <button type="submit" class="btn btn-hf-primary btn-sm">
+                  <i class="bi bi-play-circle me-1"></i>Start Work (IN PROGRESS)
+                </button>
+              </div>
+            </form>
+          {% elif c.status == 'IN_PROGRESS' %}
+            <form method="POST" action="{{ url_for('technician.update_task_status', complaint_id=c.id) }}" class="d-flex flex-column gap-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="redirect_to" value="tasks">
+              <textarea
+                name="resolution_note"
+                class="form-control form-control-sm"
+                rows="2"
+                placeholder="Enter resolution details before marking RESOLVED..."
+                maxlength="2000"
+              >{{ c.resolution_note or '' }}</textarea>
+              <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+                <a href="{{ url_for('main.complaint_details', complaint_id=c.id) }}" class="btn btn-hf-outline btn-sm">
+                  View Details
+                </a>
+                <div class="d-flex gap-2">
+                  <button type="submit" name="status" value="IN_PROGRESS" class="btn btn-hf-outline btn-sm">
+                    Save Note
+                  </button>
+                  <button type="submit" name="status" value="RESOLVED" class="btn btn-success btn-sm fw-medium" style="border-radius: 9px;">
+                    <i class="bi bi-check2-circle me-1"></i>Mark Resolved
+                  </button>
+                </div>
+              </div>
+            </form>
+          {% else %}
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="small text-success fw-semibold">
+                <i class="bi bi-check-circle-fill me-1"></i>Completed
+              </span>
+              <a href="{{ url_for('main.complaint_details', complaint_id=c.id) }}" class="btn btn-hf-outline btn-sm">
+                View Details
+              </a>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="hf-card">
+  <div class="hf-empty-state">
+    <span class="hf-empty-icon"><i class="bi bi-clipboard-check"></i></span>
+    <h3 class="h6 fw-semibold text-dark">No assigned tasks found</h3>
+    <p class="small mb-0">When a warden assigns complaints to you, they will appear here ready for status updates.</p>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

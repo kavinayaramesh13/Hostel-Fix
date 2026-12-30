@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Server Error{% endblock %}
+
+{% block content %}
+<div class="hf-card mx-auto mt-4" style="max-width: 520px;">
+  <div class="hf-empty-state py-5">
+    <span class="hf-empty-icon text-warning" style="background: #fef3c7;">
+      <i class="bi bi-exclamation-triangle"></i>
+    </span>
+    <h2 class="h4 fw-bold text-dark mb-2">500 · Server Error</h2>
+    <p class="small text-muted mb-4">
+      An unexpected error occurred while processing your request. Please verify PostgreSQL is running and try again.
+    </p>
+    <a href="{{ url_for('main.dashboard') }}" class="btn btn-hf-primary btn-sm">
+      <i class="bi bi-arrow-clockwise me-1"></i>Back to Dashboard
+    </a>
+  </div>
+</div>
+{% endblock %}
+
+{% block auth_content %}
+<div class="min-vh-100 d-flex align-items-center justify-content-center p-3">
+  <div class="hf-card text-center p-5" style="max-width: 460px;">
+    <span class="hf-empty-icon text-warning" style="background: #fef3c7;">
+      <i class="bi bi-exclamation-triangle"></i>
+    </span>
+    <h1 class="h4 fw-bold mt-2 mb-2">500 · Server Error</h1>
+    <p class="small text-muted mb-4">Something went wrong on the server. Please try again shortly.</p>
+    <a href="{{ url_for('auth.login') }}" class="btn btn-hf-primary btn-sm">Go to Sign In</a>
+  </div>
+</div>
+{% endblock %}

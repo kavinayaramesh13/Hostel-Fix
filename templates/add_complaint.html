@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Raise Complaint{% endblock %}
+{% block page_title %}Raise New Complaint{% endblock %}
+{% block page_subtitle %}
+  <p class="text-muted small mb-0">Submit a maintenance issue for your hostel room. New complaints start as PENDING.</p>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="hf-card">
+      <div class="hf-card-header">
+        <h2 class="hf-card-title">
+          <i class="bi bi-plus-circle me-2 text-primary"></i>Complaint Details
+        </h2>
+        <span class="hf-badge hf-status-pending">
+          <span class="hf-badge-dot"></span>Auto Status: PENDING
+        </span>
+      </div>
+      <div class="hf-card-body">
+        <form method="POST" action="{{ url_for('student.add_complaint') }}" id="addComplaintForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="studentName" class="form-label">Student Name <span class="text-danger">*</span></label>
+              <input
+                type="text"
+                class="form-control"
+                id="studentName"
+                name="student_name"
+                value="{{ form_data.student_name }}"
+                placeholder="Enter your full name"
+                minlength="2"
+                maxlength="120"
+                required
+              >
+            </div>
+
+            <div class="col-md-6">
+              <label for="roomNumber" class="form-label">Room Number <span class="text-danger">*</span></label>
+              <input
+                type="text"
+                class="form-control"
+                id="roomNumber"
+                name="room_number"
+                value="{{ form_data.room_number }}"
+                placeholder="e.g., A-204, B112, 305"
+                maxlength="20"
+                required
+              >
+              <div class="form-text">Include block/wing prefix if applicable.</div>
+            </div>
+
+            <div class="col-md-6">
+              <label for="category" class="form-label">Category <span class="text-danger">*</span></label>
+              <select class="form-select" id="category" name="category" required>
+                <option value="" disabled {% if not form_data.category %}selected{% endif %}>Select a category</option>
+                {% for cat in categories %}
+                  <option value="{{ cat }}" {% if form_data.category == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-md-6">
+              <label for="priority" class="form-label">Priority Level <span class="text-danger">*</span></label>
+              <select class="form-select" id="priority" name="priority" required>
+                {% for pr in priorities %}
+                  <option value="{{ pr }}" {% if form_data.priority == pr %}selected{% endif %}>{{ pr }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-12">
+              <label for="description" class="form-label">Detailed Description <span class="text-danger">*</span></label>
+              <textarea
+                class="form-control"
+                id="description"
+                name="description"
+                rows="4"
+                minlength="10"
+                maxlength="2000"
+                placeholder="Describe the issue clearly (what happened, location inside the room, safety concern, etc.)"
+                required
+              >{{ form_data.description }}</textarea>
+              <div class="form-text">Minimum 10 characters. Assigned technician and resolution note are populated later.</div>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+            <a href="{{ url_for('student.my_complaints') }}" class="btn btn-hf-outline">Cancel</a>
+            <button type="submit" class="btn btn-hf-primary" id="submitComplaintBtn">
+              <i class="bi bi-send me-1"></i>Submit Complaint
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

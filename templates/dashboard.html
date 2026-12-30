@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+{% from "partials/_badges.html" import status_badge, priority_badge %}
+
+{% block title %}Dashboard{% endblock %}
+{% block body_attrs %}data-stats-url="{{ url_for('main.api_dashboard_stats') }}"{% endblock %}
+
+{% block page_title %}Dashboard{% endblock %}
+{% block page_subtitle %}
+  <p class="text-muted small mb-0">
+    Welcome back, {{ current_user.name }}
+    {% if current_user.is_warden %}
+      — monitoring hostel-wide maintenance operations.
+    {% elif current_user.is_technician %}
+      — viewing your assigned maintenance tasks.
+    {% else %}
+      — tracking your submitted hostel complaints.
+    {% endif %}
+  </p>
+{% endblock %}
+
+{% block topbar_actions %}
+  {% if current_user.is_student %}
+    <a href="{{ url_for('student.add_complaint') }}" class="btn btn-hf-primary btn-sm" id="quickRaiseBtn">
+      <i class="bi bi-plus-lg me-1"></i>Raise Complaint
+    </a>
+  {% elif current_user.is_warden %}
+    <a href="{{ url_for('warden.all_complaints', status='PENDING') }}" class="btn btn-hf-primary btn-sm" id="quickReviewPendingBtn">
+      <i class="bi bi-clipboard-check me-1"></i>Review Pending
+    </a>
+  {% elif current_user.is_technician %}
+    <a href="{{ url_for('technician.tasks') }}" class="btn btn-hf-primary btn-sm" id="quickTasksBtn">
+      <i class="bi bi-wrench me-1"></i>Open My Tasks
+    </a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<!-- 4 Statistic Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="hf-stat-card">
+      <div>
+        <div class="hf-stat-label">Total Complaints</div>
+        <div class="hf-stat-value" id="statTotalComplaints">{{ stats.total }}</div>
+        <div class="hf-stat-note">
+          {{ stats.assigned }} assigned · {{ stats.in_progress }} in progress
+        </div>
+      </div>
+      <span class="hf-stat-icon indigo"><i class="bi bi-layers"></i></span>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="hf-stat-card">
+      <div>
+        <div class="hf-stat-label">Pending Complaints</div>
+        <div class="hf-stat-value" id="statPendingComplaints">{{ stats.pending }}</div>
+        <div class="hf-stat-note">Awaiting assignment or action</div>
+      </div>
+      <span class="hf-stat-icon amber"><i class="bi bi-hourglass-split"></i></span>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="hf-stat-card">
+      <div>
+        <div class="hf-stat-label">Resolved Complaints</div>
+        <div class="hf-stat-value" id="statResolvedComplaints">{{ stats.resolved }}</div>
+        <div class="hf-stat-note">
+          {% if stats.total > 0 %}
+            {{ ((stats.resolved / stats.total) * 100)|round|int }}% completion rate
+          {% else %}
+            No complaints recorded yet
+          {% endif %}
+        </div>
+      </div>
+      <span class="hf-stat-icon emerald"><i class="bi bi-check2-circle"></i></span>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="hf-stat-card">
+      <div>
+        <div class="hf-stat-label">High-Priority Complaints</div>
+        <div class="hf-stat-value" id="statHighPriorityComplaints">{{ stats.high_priority }}</div>
+        <div class="hf-stat-note">Urgent maintenance items</div>
+      </div>
+      <span class="hf-stat-icon rose"><i class="bi bi-exclamation-diamond"></i></span>
+    </div>
+  </div>
+</div>
+
+<!-- Distribution Charts -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="hf-card h-100">
+      <div class="hf-card-header">
+        <h2 class="hf-card-title">
+          <i class="bi bi-pie-chart me-2 text-primary"></i>Complaint Status Distribution
+        </h2>
+        <span class="small text-muted">Live from PostgreSQL</span>
+      </div>
+      <div class="hf-card-body">
+        <div class="hf-chart-wrap">
+          <canvas id="statusDistributionChart" aria-label="Complaint status distribution chart"></canvas>
+          <div id="statusChartEmpty" class="hf-empty-state d-none py-5">
+            <span class="hf-empty-icon"><i class="bi bi-pie-chart"></i></span>
+            <p class="small mb-0">No status data available yet.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="hf-card h-100">
+      <div class="hf-card-header">
+        <h2 class="hf-card-title">
+          <i class="bi bi-bar-chart me-2 text-primary"></i>Complaint Priority Distribution
+        </h2>
+        <span class="small text-muted">LOW · MEDIUM · HIGH</span>
+      </div>
+      <div class="hf-card-body">
+        <div class="hf-chart-wrap">
+          <canvas id="priorityDistributionChart" aria-label="Complaint priority distribution chart"></canvas>
+          <div id="priorityChartEmpty" class="hf-empty-state d-none py-5">
+            <span class="hf-empty-icon"><i class="bi bi-bar-chart"></i></span>
+            <p class="small mb-0">No priority data available yet.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Overview Strip for Warden -->
+{% if current_user.is_warden %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <a href="{{ url_for('warden.all_complaints', status='ASSIGNED') }}" class="hf-card d-flex align-items-center justify-content-between p-3 text-decoration-none text-dark">
+      <div>
+        <div class="small text-muted fw-medium">Assigned Complaints</div>
+        <div class="h5 fw-bold mb-0 mt-1">{{ stats.assigned }}</div>
+      </div>
+      <span class="hf-stat-icon" style="background: #dbeafe; color: #1e40af; width: 38px; height: 38px; font-size: 1rem;">
+        <i class="bi bi-person-check"></i>
+      </span>
+    </a>
+  </div>
+  <div class="col-md-4">
+    <a href="{{ url_for('warden.all_complaints', status='IN_PROGRESS') }}" class="hf-card d-flex align-items-center justify-content-between p-3 text-decoration-none text-dark">
+      <div>
+        <div class="small text-muted fw-medium">In Progress</div>
+        <div class="h5 fw-bold mb-0 mt-1">{{ stats.in_progress }}</div>
+      </div>
+      <span class="hf-stat-icon" style="background: #ede9fe; color: #5b21b6; width: 38px; height: 38px; font-size: 1rem;">
+        <i class="bi bi-tools"></i>
+      </span>
+    </a>
+  </div>
+  <div class="col-md-4">
+    <a href="{{ url_for('warden.manage_technicians') }}" class="hf-card d-flex align-items-center justify-content-between p-3 text-decoration-none text-dark">
+      <div>
+        <div class="small text-muted fw-medium">Registered Technicians</div>
+        <div class="h5 fw-bold mb-0 mt-1">{{ technician_count }}</div>
+      </div>
+      <span class="hf-stat-icon" style="background: #eef2ff; color: #4f46e5; width: 38px; height: 38px; font-size: 1rem;">
+        <i class="bi bi-people"></i>
+      </span>
+    </a>
+  </div>
+</div>
+{% endif %}
+
+<!-- Recent Complaints Table -->
+<div class="hf-card">
+  <div class="hf-card-header">
+    <h2 class="hf-card-title">
+      <i class="bi bi-clock-history me-2 text-primary"></i>Recent Complaints
+    </h2>
+    <div class="d-flex gap-2">
+      {% if current_user.is_student %}
+        <a href="{{ url_for('student.my_complaints') }}" class="btn btn-hf-outline btn-sm">View All</a>
+      {% elif current_user.is_warden %}
+        <a href="{{ url_for('warden.all_complaints') }}" class="btn btn-hf-outline btn-sm">Manage All</a>
+      {% elif current_user.is_technician %}
+        <a href="{{ url_for('technician.tasks') }}" class="btn btn-hf-outline btn-sm">View Tasks</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if recent_complaints %}
+  <div class="table-responsive">
+    <table class="table hf-table align-middle">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Student</th>
+          <th>Room</th>
+          <th>Category</th>
+          <th>Priority</th>
+          <th>Technician</th>
+          <th>Status</th>
+          <th>Created</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in recent_complaints %}
+        <tr>
+          <td><span class="hf-code-id">{{ c.code }}</span></td>
+          <td class="fw-medium text-nowrap">{{ c.student_name }}</td>
+          <td class="text-nowrap">{{ c.room_number }}</td>
+          <td class="text-nowrap">{{ c.category }}</td>
+          <td>{{ priority_badge(c.priority) }}</td>
+          <td class="text-nowrap">
+            {% if c.technician %}
+              <span class="small fw-medium">{{ c.technician.name }}</span>
+            {% else %}
+              <span class="text-muted small">Unassigned</span>
+            {% endif %}
+          </td>
+          <td>{{ status_badge(c.status) }}</td>
+          <td class="text-muted small text-nowrap">{{ c.created_at.strftime('%d %b %Y') }}</td>
+          <td class="text-end text-nowrap">
+            <a href="{{ url_for('main.complaint_details', complaint_id=c.id) }}" class="btn btn-hf-outline btn-sm py-1 px-2 text-nowrap">
+              <i class="bi bi-eye me-1"></i>View
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="hf-empty-state">
+    <span class="hf-empty-icon"><i class="bi bi-inbox"></i></span>
+    <h3 class="h6 fw-semibold text-dark">No complaints yet</h3>
+    <p class="small mb-3">
+      {% if current_user.is_student %}
+        Submit your first maintenance request to track its resolution here.
+      {% elif current_user.is_technician %}
+        No complaints are currently assigned to you.
+      {% else %}
+        Complaints submitted by hostel students will appear here.
+      {% endif %}
+    </p>
+    {% if current_user.is_student %}
+      <a href="{{ url_for('student.add_complaint') }}" class="btn btn-hf-primary btn-sm">
+        <i class="bi bi-plus-lg me-1"></i>Raise Complaint
+      </a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+{% endblock %}

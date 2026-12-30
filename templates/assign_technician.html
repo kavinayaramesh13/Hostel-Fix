@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% from "partials/_badges.html" import status_badge, priority_badge %}
+
+{% block title %}Assign Technician · {{ complaint.code }}{% endblock %}
+{% block page_title %}{% if complaint.technician %}Reassign{% else %}Assign{% endif %} Technician{% endblock %}
+{% block page_subtitle %}
+  <p class="text-muted small mb-0">Select a registered technician for {{ complaint.code }} (Room {{ complaint.room_number }}).</p>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="hf-card h-100">
+      <div class="hf-card-header">
+        <h2 class="hf-card-title">Complaint Summary</h2>
+        <span class="hf-code-id">{{ complaint.code }}</span>
+      </div>
+      <div class="hf-card-body">
+        <div class="d-flex gap-2 mb-3">
+          {{ status_badge(complaint.status) }}
+          {{ priority_badge(complaint.priority) }}
+        </div>
+        <dl class="row small gy-2 mb-3">
+          <dt class="col-4 text-muted">Student</dt>
+          <dd class="col-8 fw-medium mb-0">{{ complaint.student_name }}</dd>
+
+          <dt class="col-4 text-muted">Room</dt>
+          <dd class="col-8 fw-semibold mb-0">{{ complaint.room_number }}</dd>
+
+          <dt class="col-4 text-muted">Category</dt>
+          <dd class="col-8 mb-0">{{ complaint.category }}</dd>
+
+          <dt class="col-4 text-muted">Currently Assigned</dt>
+          <dd class="col-8 mb-0">
+            {% if complaint.technician %}
+              <span class="fw-semibold">{{ complaint.technician.name }}</span>
+            {% else %}
+              <span class="text-muted fst-italic">Unassigned</span>
+            {% endif %}
+          </dd>
+        </dl>
+        <div class="p-3 rounded-3 small" style="background: #f8fafc; border: 1px solid var(--hf-border);">
+          <div class="fw-semibold text-dark mb-1">Description</div>
+          <p class="mb-0 text-secondary">{{ complaint.description }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="hf-card">
+      <div class="hf-card-header">
+        <h2 class="hf-card-title">
+          <i class="bi bi-person-plus me-2 text-primary"></i>Choose Technician
+        </h2>
+        <span class="hf-badge hf-status-assigned">
+          <span class="hf-badge-dot"></span>Sets Status: ASSIGNED
+        </span>
+      </div>
+      <div class="hf-card-body">
+        {% if technicians %}
+          <form method="POST" action="{{ url_for('warden.assign_technician', complaint_id=complaint.id) }}" id="assignTechnicianForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="mb-4">
+              <label for="technicianSelect" class="form-label">Registered Technician <span class="text-danger">*</span></label>
+              <select class="form-select" id="technicianSelect" name="technician_id" required>
+                <option value="" disabled {% if not complaint.technician_id %}selected{% endif %}>
+                  Select a technician...
+                </option>
+                {% for tech in technicians %}
+                  {% set active_count = workload_map.get(tech.id, 0) %}
+                  <option
+                    value="{{ tech.id }}"
+                    {% if complaint.technician_id == tech.id %}selected{% endif %}
+                  >
+                    {{ tech.name }} — {{ tech.email }} ({{ active_count }} active task{{ 's' if active_count != 1 else '' }})
+                  </option>
+                {% endfor %}
+              </select>
+              <div class="form-text">
+                Saving this assignment updates PostgreSQL immediately and transitions status to <strong>ASSIGNED</strong>.
+              </div>
+            </div>
+
+            <div class="mb-4">
+              <div class="small fw-semibold text-muted mb-2 text-uppercase" style="letter-spacing: 0.04em;">Active Workload Overview</div>
+              <div class="list-group">
+                {% for tech in technicians %}
+                  {% set active_count = workload_map.get(tech.id, 0) %}
+                  <div class="list-group-item d-flex align-items-center justify-content-between py-2" style="border-color: var(--hf-border);">
+                    <div>
+                      <div class="fw-semibold small">{{ tech.name }}</div>
+                      <div class="text-muted" style="font-size: 0.76rem;">{{ tech.email }}</div>
+                    </div>
+                    <span class="badge rounded-pill {% if active_count > 2 %}text-bg-warning{% else %}text-bg-light border{% endif %}">
+                      {{ active_count }} active
+                    </span>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+              <a href="{{ url_for('warden.all_complaints') }}" class="btn btn-hf-outline">Cancel</a>
+              <button type="submit" class="btn btn-hf-primary" id="confirmAssignBtn">
+                <i class="bi bi-check2-circle me-1"></i>
+                {% if complaint.technician %}Confirm Reassignment{% else %}Assign Technician{% endif %}
+              </button>
+            </div>
+          </form>
+        {% else %}
+          <div class="hf-empty-state">
+            <span class="hf-empty-icon"><i class="bi bi-people"></i></span>
+            <h3 class="h6 fw-semibold text-dark">No technicians available</h3>
+            <p class="small mb-3">Create a technician account first before assigning complaints.</p>
+            <a href="{{ url_for('warden.manage_technicians') }}" class="btn btn-hf-primary btn-sm">
+              Go to Manage Technicians
+            </a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

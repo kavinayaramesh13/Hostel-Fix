@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Sign In{% endblock %}
+
+{% block auth_content %}
+<div class="hf-auth-wrapper">
+  <section class="hf-auth-hero">
+    <div>
+      <div class="d-flex align-items-center gap-3 mb-5">
+        <span class="hf-brand-mark" style="width: 44px; height: 44px; font-size: 1.3rem;">
+          <i class="bi bi-building-gear"></i>
+        </span>
+        <div>
+          <div class="fw-bold fs-4 text-white" style="letter-spacing: -0.03em; line-height: 1.1;">HostelFix</div>
+          <div class="small" style="color: #94a3b8;">Hostel Complaint &amp; Maintenance Tracker</div>
+        </div>
+      </div>
+
+      <h1 class="display-6 fw-bold text-white mb-3" style="letter-spacing: -0.03em; line-height: 1.18;">
+        Faster repairs. Zero missed complaints.
+      </h1>
+      <p class="mb-5" style="color: #cbd5e1; max-width: 460px; font-size: 0.98rem; line-height: 1.6;">
+        A centralized portal connecting hostel students, wardens, and maintenance technicians from complaint submission to verified resolution.
+      </p>
+
+      <div class="d-flex flex-column gap-4" style="max-width: 430px;">
+        <div class="hf-feature-row">
+          <span class="hf-feature-icon"><i class="bi bi-journal-check"></i></span>
+          <div>
+            <div class="fw-semibold text-white small mb-1">Structured Tracking</div>
+            <div class="small" style="color: #94a3b8;">Every request receives a unique ID, priority tag, and live status trail.</div>
+          </div>
+        </div>
+        <div class="hf-feature-row">
+          <span class="hf-feature-icon"><i class="bi bi-person-check"></i></span>
+          <div>
+            <div class="fw-semibold text-white small mb-1">Role-Based Access</div>
+            <div class="small" style="color: #94a3b8;">Dedicated workflows for Students, Wardens, and Technicians backed by PostgreSQL.</div>
+          </div>
+        </div>
+        <div class="hf-feature-row">
+          <span class="hf-feature-icon"><i class="bi bi-bar-chart-line"></i></span>
+          <div>
+            <div class="fw-semibold text-white small mb-1">Live Maintenance Insights</div>
+            <div class="small" style="color: #94a3b8;">Real-time dashboard metrics and visual breakdowns updated with every action.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="small" style="color: #64748b;">
+      Powered by Flask, SQLAlchemy &amp; PostgreSQL
+    </div>
+  </section>
+
+  <section class="hf-auth-panel">
+    <div class="hf-auth-card">
+      <div class="d-flex d-lg-none align-items-center gap-2 mb-4">
+        <span class="hf-brand-mark" style="width: 36px; height: 36px;">
+          <i class="bi bi-building-gear"></i>
+        </span>
+        <span class="fw-bold fs-5">HostelFix</span>
+      </div>
+
+      <h2 class="h4 fw-bold mb-1" style="letter-spacing: -0.02em;">Sign in to HostelFix</h2>
+      <p class="text-muted small mb-4">Enter your hostel account credentials to continue.</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            {% set bs_cat = category if category in ('success', 'danger', 'warning', 'info') else 'info' %}
+            <div class="alert alert-{{ bs_cat }} alert-dismissible fade show small py-2 px-3 border-0" role="alert" style="border-radius: 9px;">
+              {{ message }}
+              <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next')) }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+          <label for="loginEmail" class="form-label">Email Address</label>
+          <input
+            type="email"
+            class="form-control"
+            id="loginEmail"
+            name="email"
+            value="{{ email or '' }}"
+            placeholder="name@hostelfix.edu"
+            autocomplete="email"
+            required
+          >
+        </div>
+
+        <div class="mb-4">
+          <label for="loginPassword" class="form-label">Password</label>
+          <input
+            type="password"
+            class="form-control"
+            id="loginPassword"
+            name="password"
+            placeholder="Enter your password"
+            autocomplete="current-password"
+            required
+          >
+        </div>
+
+        <button type="submit" id="loginSubmitBtn" class="btn btn-hf-primary w-100 py-2">
+          <i class="bi bi-box-arrow-in-right me-1"></i>Sign In
+        </button>
+      </form>
+
+      <div class="text-center mt-4 pt-3 border-top">
+        <span class="text-muted small">New student?</span>
+        <a href="{{ url_for('auth.register') }}" class="small fw-semibold text-decoration-none ms-1" style="color: var(--hf-indigo);">
+          Create a student account
+        </a>
+      </div>
+
+      <div class="mt-3 p-3 rounded-3 small" style="background: #f8fafc; border: 1px solid var(--hf-border); color: #475569;">
+        <div class="fw-semibold text-dark mb-1"><i class="bi bi-info-circle me-1"></i>Demo Accounts</div>
+        Demo Student, Warden, and Technician credentials are created via <code>python seed.py</code> and documented in <code>README.md</code>.
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% macro status_badge(status) %}
+  {% set key = status|lower %}
+  {% set label = status.replace('_', ' ') %}
+  <span class="hf-badge hf-status-{{ key }}">
+    <span class="hf-badge-dot"></span>{{ label }}
+  </span>
+{% endmacro %}
+
+{% macro priority_badge(priority) %}
+  {% set key = priority|lower %}
+  <span class="hf-badge hf-priority-{{ key }}">
+    {% if priority == 'HIGH' %}
+      <i class="bi bi-arrow-up-circle-fill"></i>
+    {% elif priority == 'MEDIUM' %}
+      <i class="bi bi-dash-circle-fill"></i>
+    {% else %}
+      <i class="bi bi-arrow-down-circle-fill"></i>
+    {% endif %}
+    {{ priority }}
+  </span>
+{% endmacro %}

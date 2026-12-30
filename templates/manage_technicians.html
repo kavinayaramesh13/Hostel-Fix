@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Technicians{% endblock %}
+{% block page_title %}Manage Technicians &amp; Staff{% endblock %}
+{% block page_subtitle %}
+  <p class="text-muted small mb-0">Monitor technician workload and securely create new Technician or Warden accounts.</p>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Technicians List -->
+  <div class="col-lg-8">
+    <div class="hf-card mb-4">
+      <div class="hf-card-header">
+        <h2 class="hf-card-title">
+          <i class="bi bi-people me-2 text-primary"></i>Registered Technicians
+          <span class="badge rounded-pill ms-2" style="background: var(--hf-indigo-soft); color: var(--hf-indigo); font-size: 0.74rem;">
+            {{ technicians|length }}
+          </span>
+        </h2>
+      </div>
+
+      {% if technicians %}
+      <div class="table-responsive">
+        <table class="table hf-table align-middle">
+          <thead>
+            <tr>
+              <th>Technician</th>
+              <th>Assigned</th>
+              <th>In Progress</th>
+              <th>Resolved</th>
+              <th>Total Tasks</th>
+              <th>Joined</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tech, total_assigned, assigned_count, in_progress_count, resolved_count in technicians %}
+            <tr>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="hf-avatar hf-avatar-light" style="width: 32px; height: 32px; font-size: 0.8rem;">
+                    {{ tech.name[:1]|upper }}
+                  </span>
+                  <div>
+                    <div class="fw-semibold">{{ tech.name }}</div>
+                    <div class="text-muted" style="font-size: 0.76rem;">{{ tech.email }}</div>
+                  </div>
+                </div>
+              </td>
+              <td><span class="hf-badge hf-status-assigned">{{ assigned_count }}</span></td>
+              <td><span class="hf-badge hf-status-in_progress">{{ in_progress_count }}</span></td>
+              <td><span class="hf-badge hf-status-resolved">{{ resolved_count }}</span></td>
+              <td class="fw-semibold">{{ total_assigned }}</td>
+              <td class="text-muted small">{{ tech.created_at.strftime('%d %b %Y') }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="hf-empty-state">
+        <span class="hf-empty-icon"><i class="bi bi-person-plus"></i></span>
+        <p class="small mb-0">No technician accounts yet. Create one using the form.</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Existing Wardens List -->
+    <div class="hf-card">
+      <div class="hf-card-header">
+        <h2 class="hf-card-title">
+          <i class="bi bi-shield-check me-2 text-primary"></i>Warden Accounts
+        </h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table hf-table align-middle">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for warden in wardens %}
+            <tr>
+              <td class="fw-semibold">{{ warden.name }}</td>
+              <td class="text-muted">{{ warden.email }}</td>
+              <td><span class="hf-role-pill">{{ warden.role }}</span></td>
+              <td class="text-muted small">{{ warden.created_at.strftime('%d %b %Y') }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Staff Account Form -->
+  <div class="col-lg-4">
+    <div class="hf-card">
+      <div class="hf-card-header">
+        <h2 class="hf-card-title">
+          <i class="bi bi-person-plus me-2 text-primary"></i>Add Staff Account
+        </h2>
+      </div>
+      <div class="hf-card-body">
+        <p class="small text-muted mb-3">
+          For security, only Wardens can create new <strong>TECHNICIAN</strong> or <strong>WARDEN</strong> accounts.
+        </p>
+
+        <form method="POST" action="{{ url_for('warden.create_staff') }}" id="createStaffForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="mb-3">
+            <label for="staffName" class="form-label">Full Name <span class="text-danger">*</span></label>
+            <input type="text" id="staffName" name="name" class="form-control" placeholder="e.g., Suresh Verma" minlength="2" maxlength="120" required>
+          </div>
+
+          <div class="mb-3">
+            <label for="staffEmail" class="form-label">Email Address <span class="text-danger">*</span></label>
+            <input type="email" id="staffEmail" name="email" class="form-control" placeholder="staff@hostelfix.edu" required>
+          </div>
+
+          <div class="mb-3">
+            <label for="staffRole" class="form-label">Role <span class="text-danger">*</span></label>
+            <select id="staffRole" name="role" class="form-select" required>
+              <option value="TECHNICIAN" selected>TECHNICIAN</option>
+              <option value="WARDEN">WARDEN</option>
+            </select>
+          </div>
+
+          <div class="mb-4">
+            <label for="staffPassword" class="form-label">Temporary Password <span class="text-danger">*</span></label>
+            <input type="password" id="staffPassword" name="password" class="form-control" placeholder="Min. 8 characters" minlength="8" required>
+          </div>
+
+          <button type="submit" class="btn btn-hf-primary w-100" id="createStaffBtn">
+            <i class="bi bi-plus-lg me-1"></i>Create Staff Account
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

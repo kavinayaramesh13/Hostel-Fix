@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Student Registration{% endblock %}
+
+{% block auth_content %}
+<div class="hf-auth-wrapper">
+  <section class="hf-auth-hero">
+    <div>
+      <div class="d-flex align-items-center gap-3 mb-5">
+        <span class="hf-brand-mark" style="width: 44px; height: 44px; font-size: 1.3rem;">
+          <i class="bi bi-building-gear"></i>
+        </span>
+        <div>
+          <div class="fw-bold fs-4 text-white" style="letter-spacing: -0.03em; line-height: 1.1;">HostelFix</div>
+          <div class="small" style="color: #94a3b8;">Hostel Complaint &amp; Maintenance Tracker</div>
+        </div>
+      </div>
+
+      <h1 class="display-6 fw-bold text-white mb-3" style="letter-spacing: -0.03em; line-height: 1.18;">
+        Report hostel issues in under a minute.
+      </h1>
+      <p class="mb-4" style="color: #cbd5e1; max-width: 460px; font-size: 0.98rem; line-height: 1.6;">
+        Register your student account to log maintenance complaints, track technician assignments, and receive transparent resolution updates.
+      </p>
+
+      <div class="p-4 rounded-4" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); max-width: 430px;">
+        <div class="small fw-semibold text-white mb-2">
+          <i class="bi bi-shield-lock me-1 text-info"></i>Account Security Policy
+        </div>
+        <p class="small mb-0" style="color: #cbd5e1;">
+          Public self-registration is strictly limited to <strong>STUDENT</strong> accounts.
+          Warden and Technician accounts are provisioned securely by an existing Warden or through the initial setup script.
+        </p>
+      </div>
+    </div>
+
+    <div class="small" style="color: #64748b;">
+      Powered by Flask, SQLAlchemy &amp; PostgreSQL
+    </div>
+  </section>
+
+  <section class="hf-auth-panel">
+    <div class="hf-auth-card">
+      <div class="d-flex d-lg-none align-items-center gap-2 mb-4">
+        <span class="hf-brand-mark" style="width: 36px; height: 36px;">
+          <i class="bi bi-building-gear"></i>
+        </span>
+        <span class="fw-bold fs-5">HostelFix</span>
+      </div>
+
+      <h2 class="h4 fw-bold mb-1" style="letter-spacing: -0.02em;">Create Student Account</h2>
+      <p class="text-muted small mb-4">Fill in your details to get started with HostelFix.</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            {% set bs_cat = category if category in ('success', 'danger', 'warning', 'info') else 'info' %}
+            <div class="alert alert-{{ bs_cat }} alert-dismissible fade show small py-2 px-3 border-0" role="alert" style="border-radius: 9px;">
+              {{ message }}
+              <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST" action="{{ url_for('auth.register') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+          <label for="regName" class="form-label">Full Name</label>
+          <input
+            type="text"
+            class="form-control"
+            id="regName"
+            name="name"
+            value="{{ form_data.name or '' }}"
+            placeholder="e.g., Priya Verma"
+            minlength="2"
+            maxlength="120"
+            required
+          >
+        </div>
+
+        <div class="mb-3">
+          <label for="regEmail" class="form-label">Email Address</label>
+          <input
+            type="email"
+            class="form-control"
+            id="regEmail"
+            name="email"
+            value="{{ form_data.email or '' }}"
+            placeholder="you@hostelfix.edu"
+            autocomplete="email"
+            required
+          >
+        </div>
+
+        <div class="mb-3">
+          <label for="regRole" class="form-label">Account Role</label>
+          <select id="regRole" name="role" class="form-select" aria-describedby="roleHelp">
+            <option value="STUDENT" selected>STUDENT</option>
+          </select>
+          <div id="roleHelp" class="form-text">
+            Staff accounts (Warden / Technician) are managed by an existing Warden.
+          </div>
+        </div>
+
+        <div class="row g-2 mb-4">
+          <div class="col-sm-6">
+            <label for="regPassword" class="form-label">Password</label>
+            <input
+              type="password"
+              class="form-control"
+              id="regPassword"
+              name="password"
+              placeholder="Min. 8 chars"
+              minlength="8"
+              autocomplete="new-password"
+              required
+            >
+          </div>
+          <div class="col-sm-6">
+            <label for="regConfirmPassword" class="form-label">Confirm Password</label>
+            <input
+              type="password"
+              class="form-control"
+              id="regConfirmPassword"
+              name="confirm_password"
+              placeholder="Repeat password"
+              minlength="8"
+              autocomplete="new-password"
+              required
+            >
+          </div>
+        </div>
+
+        <button type="submit" id="registerSubmitBtn" class="btn btn-hf-primary w-100 py-2">
+          <i class="bi bi-person-plus me-1"></i>Register as Student
+        </button>
+      </form>
+
+      <div class="text-center mt-4 pt-3 border-top">
+        <span class="text-muted small">Already have an account?</span>
+        <a href="{{ url_for('auth.login') }}" class="small fw-semibold text-decoration-none ms-1" style="color: var(--hf-indigo);">
+          Sign in
+        </a>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
